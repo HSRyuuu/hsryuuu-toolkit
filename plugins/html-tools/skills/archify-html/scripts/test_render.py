@@ -127,6 +127,36 @@ class DataModelTest(unittest.TestCase):
         self.assertEqual(render.build(d, "2026-01-02").count('id="agenttext"'), 1)
 
 
+class CardsTest(unittest.TestCase):
+    CARD = {"label": "Q", "title": "주문 팀 질문", "tone": "warn", "items": ["재고가 0이면 `409` 인가.", "두 번째"]}
+
+    def test_cards_render_in_both_kinds(self):
+        for d in (load(), load_dm()):
+            d["cards"] = [dict(self.CARD)]
+            self.assertEqual(render.validate(d)[0], [])
+            text = render.agent_text(d)
+            self.assertIn("## 카드", text)
+            self.assertIn("### [Q] 주문 팀 질문", text)
+            self.assertIn("  1. 재고가 0이면 409 인가.", text)  # 번호가 붙고 강조 기호는 걷힌다
+            self.assertIn('id="cards"', render.build(d, "2026-01-02"))
+
+    def test_unordered_cards_use_bullets(self):
+        d = load()
+        d["cards"] = [dict(self.CARD, ordered=False)]
+        self.assertIn("  - 두 번째", render.agent_text(d))
+
+    def test_cards_need_title_and_content_and_known_tone(self):
+        d = load()
+        d["cards"] = [{"title": "", "body": "x"}, {"title": "t"}, {"title": "t", "body": "x", "tone": "red"}]
+        errors = render.validate(d)[0]
+        self.assertEqual(len([e for e in errors if e.startswith("cards")]), 3)
+
+    def test_cards_reject_code_line_numbers(self):
+        d = load()
+        d["cards"] = [{"title": "t", "items": ["OrderRepository.java:41 참고"]}]
+        self.assertTrue(render.validate(d)[0])
+
+
 def load_tabs_example():
     with open(TABS, encoding="utf-8") as f:
         return json.load(f)

@@ -77,7 +77,35 @@ def validate(data, base_dir=None):
     if kind == "tabs":
         return validate_tabs(data, base_dir)
     errors, warns = (validate_data_model if kind == "data-model" else validate_architecture)(data)
-    return line_ref_errors(data) + errors, warns
+    return line_ref_errors(data) + validate_cards(data) + errors, warns
+
+
+CARD_TONES = ("plain", "warn", "info")
+
+
+def validate_cards(data):
+    """cards 는 모든 문서 종류가 함께 쓰는 선택 필드이다. 제목과, 본문·항목 중 하나가 있어야 한다."""
+    errors = []
+    for c in data.get("cards", []):
+        if not c.get("title"):
+            errors.append("cards 항목에 title 이 필요하다")
+        if not c.get("body") and not c.get("items"):
+            errors.append(f"cards {c.get('title')!r}: body 또는 items 가 필요하다")
+        if c.get("tone", "plain") not in CARD_TONES:
+            errors.append(f"cards {c.get('title')!r}: tone 은 {'/'.join(CARD_TONES)} 중 하나")
+    return errors
+
+
+def cards_text(data):
+    """cards 를 평문으로 옮긴다. 항목은 화면과 같은 번호를 붙인다."""
+    out = []
+    for c in data.get("cards", []):
+        out += ["", "### " + (f"[{plain(c['label'])}] " if c.get("label") else "") + plain(c["title"])]
+        if c.get("body"):
+            out.append(plain(c["body"]))
+        for k, item in enumerate(c.get("items", []), 1):
+            out.append(("  - " if c.get("ordered") is False else f"  {k}. ") + plain(item))
+    return ["", "## 카드"] + out if out else []
 
 
 def validate_architecture(data):
@@ -188,6 +216,7 @@ def agent_text_architecture(data):
             unknown.append(f"{ref[e['from']]} → {ref[e['to']]}")
     if unknown:
         out += ["", "## 확인하지 못한 연결·주체"] + [f"- {u}" for u in dict.fromkeys(unknown)]
+    out += cards_text(data)
     return "\n".join(out) + "\n"
 
 
@@ -361,6 +390,7 @@ def agent_text_data_model(data):
         out += ["", "## 주의"]
         for c in data["callouts"]:
             out += [f"- {c['title']}: {c['body']}"]
+    out += cards_text(data)
     if meta.get("basis"):
         out += ["", f"근거: {meta['basis']}"]
     return "\n".join(out) + "\n"

@@ -13,7 +13,7 @@
     --c: #9a5a00; --c-bg: #fdeccd;
     --d: #9b3d8c; --d-bg: #f6e0f2;
     --ins: #17803f; --ins-bg: #dcf4e5; --upd: #a86100; --upd-bg: #fff0cf; --neg: #c2372f; --neg-bg: #fde2df;
-    --warn-bg: #fff1d1; --warn-ink: #6f4300;
+    --warn-bg: #fff1d1; --warn-ink: #6f4300; --card-bg: var(--surface); --info-bg: #e3e4fa; --info-ink: #2b2f8f;
     --font-body: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
     --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -22,7 +22,7 @@
       --bg: #0e141f; --surface: #161e2c; --ink: #e7ecf6; --muted: #98a4ba; --line: #2a3650;
       --a: #52cdc3; --a-bg: #0f3532; --b: #9ea3ff; --b-bg: #25285c; --c: #f2b657; --c-bg: #3b2a0e; --d: #e59ad8; --d-bg: #3f1f3a;
       --ins: #55d58a; --ins-bg: #143823; --upd: #f0b44d; --upd-bg: #3d2c0d; --neg: #ff8b83; --neg-bg: #4a2220;
-      --warn-bg: #3b2d10; --warn-ink: #ffd88a;
+      --warn-bg: #3b2d10; --warn-ink: #ffd88a; --info-bg: #25285c; --info-ink: #c9ccff;
       color-scheme: dark;
     }
   }
@@ -30,7 +30,7 @@
     --bg: #0e141f; --surface: #161e2c; --ink: #e7ecf6; --muted: #98a4ba; --line: #2a3650;
     --a: #52cdc3; --a-bg: #0f3532; --b: #9ea3ff; --b-bg: #25285c; --c: #f2b657; --c-bg: #3b2a0e; --d: #e59ad8; --d-bg: #3f1f3a;
     --ins: #55d58a; --ins-bg: #143823; --upd: #f0b44d; --upd-bg: #3d2c0d; --neg: #ff8b83; --neg-bg: #4a2220;
-    --warn-bg: #3b2d10; --warn-ink: #ffd88a;
+    --warn-bg: #3b2d10; --warn-ink: #ffd88a; --info-bg: #25285c; --info-ink: #c9ccff;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -110,6 +110,16 @@
   ul.rules { font-size: 14px; }
   .view td.neg { color: var(--neg); } .view .sub { color: var(--muted); font-size: 12px; }
   .warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  /* 카드: 질문·결정·할 일처럼 따로 눈에 띄어야 하는 덩어리. tone 은 plain(기본)/warn/info */
+  .xcards { display: flex; flex-direction: column; gap: 14px; }
+  .xcard { background: var(--card-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.6; }
+  .xcard.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+  .xcard.info { background: var(--info-bg); color: var(--info-ink); border-color: transparent; }
+  .xcard h3 { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .xcard .lb { font: 700 12px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0 8px; border: 1px solid currentColor; border-radius: 999px; }
+  .xcard p { margin: 0; }
+  .xcard ol, .xcard ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  .xcard code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
   .basis, .foot { color: var(--muted); font-size: 13px; }
   .foot b { color: var(--ink); } .foot ul { margin: 4px 0 8px; padding-left: 18px; }
 
@@ -171,6 +181,7 @@
   </section>
 
   <div id="callouts" style="display:flex;flex-direction:column;gap:14px"></div>
+  <div class="xcards" id="cards"></div>
   <div class="foot" id="foot"></div>
   <p class="basis" id="basis"></p>
 
@@ -374,6 +385,13 @@ if (V && (V.tabs || []).length) {
 }
 
 /* ===== 경고 · 꼬리말 ===== */
+const CF = fmt;
+$("cards").innerHTML = (DATA.cards || []).map(c => {
+  const tag = c.ordered === false ? "ul" : "ol";
+  return `<div class="xcard ${["warn", "info"].includes(c.tone) ? c.tone : ""}"><h3>${c.label ? `<span class="lb">${CF(c.label)}</span>` : ""}<span>${CF(c.title)}</span></h3>` +
+    (c.body ? `<p>${CF(c.body)}</p>` : "") +
+    ((c.items || []).length ? `<${tag}>${c.items.map(i => `<li>${CF(i)}</li>`).join("")}</${tag}>` : "") + `</div>`;
+}).join("");
 $("callouts").innerHTML = (DATA.callouts || []).map(c => `<div class="warn"><h3>${esc(c.title)}</h3><p>${fmt(c.body)}</p></div>`).join("");
 $("foot").innerHTML = (DATA.foot || []).map(s => `<b>${esc(s.title)}</b><ul>${(s.items || []).map(i => `<li>${fmt(i)}</li>`).join("")}</ul>`).join("");
 

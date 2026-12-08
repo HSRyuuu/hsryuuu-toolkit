@@ -12,6 +12,7 @@
     --r: #2f6fdd; --w: #1e8e5a; --u: #c27a12; --d: #c4403a;
     --focus: #e8f0ff; --ext: #fdf1e3; --queue: #efe9fb;
     --shadow: 0 8px 28px rgba(20, 30, 50, .22);
+    --card-bg: var(--panel); --warn-bg: #fff1d1; --warn-ink: #6f4300; --info-bg: #e3ecff; --info-ink: #1d3a7a;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -21,6 +22,7 @@
       --r: #6c9bff; --w: #48c78e; --u: #e0a040; --d: #ef7a73;
       --focus: #1a2740; --ext: #2d2418; --queue: #251f3a;
       --shadow: 0 8px 28px rgba(0, 0, 0, .55);
+      --warn-bg: #3b2d10; --warn-ink: #ffd88a; --info-bg: #1a2740; --info-ink: #b9cdff;
     }
   }
   :root[data-theme="dark"] {
@@ -30,6 +32,7 @@
     --r: #6c9bff; --w: #48c78e; --u: #e0a040; --d: #ef7a73;
     --focus: #1a2740; --ext: #2d2418; --queue: #251f3a;
     --shadow: 0 8px 28px rgba(0, 0, 0, .55);
+    --warn-bg: #3b2d10; --warn-ink: #ffd88a; --info-bg: #1a2740; --info-ink: #b9cdff;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif; }
@@ -105,6 +108,17 @@
   #copy.done { color: var(--w); border-color: var(--w); } #copy.fail { color: var(--d); border-color: var(--d); }
   #agenttext { margin: 0; padding: 12px 14px; max-height: 62vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
     font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; user-select: text; -webkit-user-select: text; cursor: text; }
+  /* 카드: 질문·결정·할 일처럼 따로 눈에 띄어야 하는 덩어리. tone 은 plain(기본)/warn/info */
+  .xcards { display: flex; flex-direction: column; gap: 14px; }
+  .xcard { background: var(--card-bg); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.6; }
+  .xcard.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+  .xcard.info { background: var(--info-bg); color: var(--info-ink); border-color: transparent; }
+  .xcard h3 { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .xcard .lb { font: 700 12px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0 8px; border: 1px solid currentColor; border-radius: 999px; }
+  .xcard p { margin: 0; }
+  .xcard ol, .xcard ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  .xcard code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
+  #cards { padding: 0 20px 20px; max-width: 1100px; }
   .foot { padding: 0 20px 28px; color: var(--muted); font-size: 12px; max-width: 1100px; }
   .foot b { color: var(--ink); }
   .foot ul { margin: 4px 0 8px; padding-left: 18px; }
@@ -124,6 +138,7 @@
 </div>
 <div class="wrap"><svg id="map" role="img"></svg></div>
 <div id="tip" role="dialog"><button class="x" aria-label="닫기">×</button><div id="tipbody"></div></div>
+<div class="xcards" id="cards"></div>
 <div class="foot" id="foot"></div>
 <section class="agent" aria-labelledby="agent-h">
   <div class="agent-head">
@@ -318,6 +333,13 @@ document.getElementById("legend").innerHTML =
   `<span class="it"><svg><path d="M0,5 H34" stroke="var(--edge)" stroke-width="2" fill="none"/></svg>${h(META.okLabel || "확정된 호출")}</span>` +
   (usesUnk ? `<span class="it"><svg><path d="M0,5 H34" stroke="var(--edge-unk)" stroke-width="2" stroke-dasharray="2 4" fill="none"/></svg>${h(META.unkLabel || "정확히 못 찾음")}</span>` : "") +
   (DATA.groups.some(g => g.nodes.some(n => (n.db || []).length)) ? `<span class="it"><span class="op R">R</span>읽기 <span class="op W">W</span>insert <span class="op U">U</span>update <span class="op D">D</span>delete</span>` : "");
+const CF = (s) => h(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+document.getElementById("cards").innerHTML = (DATA.cards || []).map(c => {
+  const tag = c.ordered === false ? "ul" : "ol";
+  return `<div class="xcard ${["warn", "info"].includes(c.tone) ? c.tone : ""}"><h3>${c.label ? `<span class="lb">${CF(c.label)}</span>` : ""}<span>${CF(c.title)}</span></h3>` +
+    (c.body ? `<p>${CF(c.body)}</p>` : "") +
+    ((c.items || []).length ? `<${tag}>${c.items.map(i => `<li>${CF(i)}</li>`).join("")}</${tag}>` : "") + `</div>`;
+}).join("");
 document.getElementById("foot").innerHTML = (DATA.foot || []).map(sec =>
   `<b>${h(sec.title)}</b><ul>` + (sec.items || []).map(i => `<li>${h(i)}</li>`).join("") + `</ul>`).join("");
 
